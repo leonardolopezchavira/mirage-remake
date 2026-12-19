@@ -1,15 +1,16 @@
 # Mirage
 
-A recreation of the **Ensoniq Mirage** sampler (1984), with an editor modelled on the
-DMS-8 rack unit's front panel, for macOS (Apple Silicon and Intel): a
-standalone app, `Mirage.app`, plus **Audio Unit, VST3 and CLAP** plug-ins.
+Mirage Remake is a recreation of the **Ensoniq Mirage** sampler (1984) for macOS.
+It operates on Apple Silicon and Intel computers.
+The editor has the same layout as the front panel of the DMS-8 rack unit.
+The package contains a standalone app, `Mirage.app`, and **Audio Unit, VST3 and CLAP** plug-ins.
 
-> **Unofficial project.** Not affiliated with Ensoniq or its successors.
+> **Unofficial project.** This project has no connection with Ensoniq or with the companies that came after Ensoniq.
 
-## How it works
+## Description
 
-Instead of re-implementing the Mirage's behaviour, this project emulates its hardware and runs
-the **original boot ROM and operating system**:
+This project does not write the functions of the Mirage again.
+It emulates the hardware of the Mirage and runs the **original boot ROM and operating system**:
 
 | Part | Chip | Emulation |
 |---|---|---|
@@ -20,75 +21,123 @@ the **original boot ROM and operating system**:
 | Sound | Ensoniq ES5503 DOC, 32 oscillators, 128 KB sample RAM | `src/emu/Es5503.*` |
 | Filters | 8 × Curtis CEM3328 4-pole low-pass | `src/emu/Cem3328.h` |
 
-So every Mirage behaviour, from the parameters and the keypad to voice allocation, envelopes,
-the LFO, MIDI and disk handling, comes from Ensoniq's own code. The OS on the disk you insert
-decides what you're playing, exactly as on the instrument: stock OS 3.2, MASOS or SoundProcess.
+Thus, the code from Ensoniq controls all functions of the Mirage.
+These functions include the parameters, the keypad, voice allocation, envelopes, the LFO, MIDI and the disks.
+The operating system (OS) on the disk in the drive sets the functions of the instrument, as on the hardware.
+You can use the stock OS 3.2, MASOS or SoundProcess.
 
 ### The filters
 
-At power-on the boot ROM tunes each of the eight analog filters. It drives each one into
-self-oscillation through the DAC, times the waveform with the A/D converter, and stores a
-per-filter offset. The filter model therefore self-oscillates, with the pitch following the
-cutoff DAC exponentially at **24 codes per octave**. That figure was measured from the OS
-itself: with filter tracking at 4 ("1 octave per octave"), the cutoff moves 2 codes per semitone.
-Each filter gets a small simulated component tolerance, and the ROM's tuning compensates for it
-just as it does on real hardware.
+When power comes on, the boot ROM tunes each of the eight analog filters.
+For each filter, the ROM does these steps:
 
-## Using it
+1. It sends a signal through the DAC that causes the filter to oscillate.
+2. It measures the period of the oscillation with the A/D converter.
+3. It keeps an offset for that filter in memory.
 
-The app boots from the built-in OS 3.2 disk (piano, voices and strings) in about a second.
-Behind the scenes that is roughly 6 seconds of machine time, run faster than real time.
+Thus, the filter model oscillates when the resonance is at its maximum.
+The pitch of the oscillation follows the cutoff DAC exponentially at **24 codes per octave**.
+This value comes from measurements on the OS.
+When filter tracking is 4 ("1 octave per octave"), the cutoff changes by 2 codes for each semitone.
+Each filter has a small simulated component tolerance.
+The tuning routine in the ROM corrects this tolerance, as on the hardware.
 
-- **Play** from MIDI (any channel, OS 3.2 defaults to omni) or the on-screen keyboard.
-- **Disk drive:** ◀ ▶ step through the factory library (A1–C10), the system disks and your
-  own disk folder. **Open…** inserts a disk image from anywhere: raw `.img` (450 560 bytes)
-  or HxC `.hfe` (v1). `.edm` files are not supported; use the `.img` of the same disk.
-- **Your disk folder:** `~/Library/Application Support/Mirage/Disks`. `.img` and `.hfe`
-  files placed there appear in the ◀ ▶ list (read when the app or plug-in opens). Then use the Mirage's own keys:
-  **LOAD LOWER** (or **LOAD UPPER**), then 1–3, then **ENTER**.
-- **Edit:** **PARAM**, two digits, **VALUE**, then ▲ ▼. Holding ▲ or ▼ (on the panel or the
-  computer's arrow keys) repeats at about 7 steps per second, the fastest the OS accepts
-  presses (an addition: the hardware steps once per press). The parameter card is in
-  `docs/` (see the Mirage manuals).
-- **Tuning:** Master Tune (parameter 21) stays at its default of 50. The factory library plays
-  within ±3 cents of A440, because the emulated machine (CPU and sound chip together) runs
-  13.5 cents slower than the nominal 8 MHz; at exactly 8 MHz the factory disks play about
-  13.5 cents sharp. Sounds you sample are recorded and played on the same clock, so the clock
-  doesn't change them: as on the hardware, the OS plays a fresh sample about 3 cents above
-  the recorded pitch (440 Hz in, about 440.8 Hz out).
-- **FACTORY TUNING** (the switch above the power switch) turns the clock change off (LED
-  dark): the machine then runs at exactly 8 MHz, like the hardware, which suits third-party
-  libraries tuned on real Mirages (e.g. Sound Cells, about 20 cents flat with factory tuning
-  on). It is a host-automatable parameter in the plug-ins, and the app remembers it.
-- Computer keys in the editor: digits, Enter, Esc (Cancel), ↑ ↓, P (Param), V (Value),
-  U (Load Upper), L (Load Lower), R (power off and on). Holding U and L together loads both
-  halves, as pressing both LOAD keys does on the hardware.
-- **POWER** (an addition): click the power switch to turn the Mirage off and on. It then
-  boots from the disk in the drive, the hardware's way of loading another operating system:
-  inserting a disk never replaces the OS that is running. Use it after inserting MASOS, the
-  formatter disk or any other OS disk. The app and plug-ins remember that disk and boot from
-  it the next time they start, like a Mirage switched off with the disk still in. To go back
-  to the built-in OS 3.2, pick `os32` with ◀ ▶ and click POWER again. (If the remembered
-  disk has been moved or deleted, the built-in OS 3.2 starts instead.)
-- **New disks:** **New** (next to Open…) creates a blank formatted disk with OS 3.2,
-  `My Disk 1.img`, `My Disk 2.img`… in `~/Library/Application Support/Mirage/Disks`, and
-  inserts it. Save into it with the Mirage's own commands: **PARAM 1 1** (lower sound) or
-  **PARAM 1 2** (upper), then the slot **1–3**, then **ENTER**. Each disk holds three lower
-  and three upper sounds, and boots on its own (it carries the OS). The blank template
-  (`resources/disks/Template/Blank.img`) was made by Ensoniq's own formatter disk (`fmt2`)
-  running in the emulator.
-- **Saving:** when the Mirage writes to a disk, disks in your folder are updated in place;
-  bundled disks and `.hfe` files are never changed: the written image is saved as a copy in
-  your folder, which then appears in the drive's list.
-- **Fast disk** (on by default): while the drive is running, the machine runs 8× faster, so
-  loading takes about a second instead of 10. Turn it off for authentic loading times.
+## Operation
+
+The app boots from the built-in OS 3.2 disk (piano, voices and strings) in approximately 1 second.
+In the emulated machine, this boot sequence is approximately 6 seconds long.
+The emulator runs it faster than real time.
+
+- **Play:** Use MIDI or the on-screen keyboard.
+  OS 3.2 receives on all MIDI channels (omni mode) by default.
+- **Disk drive:** Click ◀ or ▶ to move through the factory library (A1–C10), the system disks and your disk folder.
+  Click **Open…** to put a disk image from a different folder in the drive.
+  The app can open raw `.img` files (450 560 bytes) and HxC `.hfe` files (v1).
+  The app cannot open `.edm` files.
+  Use the `.img` file of the same disk.
+- **Your disk folder:** `~/Library/Application Support/Mirage/Disks`.
+  The ◀ ▶ list shows the `.img` and `.hfe` files in this folder.
+  The app or plug-in reads the folder when it starts.
+  To load a sound, use the keys of the Mirage:
+  1. Push **LOAD LOWER** (or **LOAD UPPER**).
+  2. Push a digit from 1 to 3.
+  3. Push **ENTER**.
+- **Edit:** Push **PARAM**, push two digits, push **VALUE**, then push ▲ or ▼.
+  If you hold ▲ or ▼, the value changes approximately 7 times each second.
+  This is the maximum rate that the OS accepts.
+  You can hold the key on the panel or the arrow key on the computer keyboard.
+  This function is an addition: on the hardware, the value changes one time for each push.
+  The Mirage manuals contain the parameter card.
+- **Tuning:** Keep Master Tune (parameter 21) at its default value of 50.
+  With this value, the factory library plays in tune to ±3 cents of A440.
+  The emulated machine (CPU and sound chip) runs 13.5 cents slower than the nominal 8 MHz.
+  At exactly 8 MHz, the factory disks play approximately 13.5 cents sharp.
+  The machine records and plays your samples on the same clock.
+  Thus, the clock speed does not change the pitch of your samples.
+  As on the hardware, the OS plays a new sample approximately 3 cents above the recorded pitch.
+  For example, an input of 440 Hz plays back at approximately 440.8 Hz.
+- **FACTORY TUNING:** This switch is above the power switch.
+  When the LED is off, the clock change is off and the machine runs at exactly 8 MHz, as on the hardware.
+  Use this setting for third-party libraries that were tuned on a hardware Mirage.
+  For example, Sound Cells plays approximately 20 cents flat when FACTORY TUNING is on.
+  In the plug-ins, the host can automate this parameter.
+  The app keeps the setting.
+- **Computer keys in the editor:**
+
+  | Key | Function |
+  |---|---|
+  | Digits | Digits |
+  | Enter | ENTER |
+  | Esc | CANCEL |
+  | ↑ ↓ | ▲ ▼ |
+  | P | PARAM |
+  | V | VALUE |
+  | U | LOAD UPPER |
+  | L | LOAD LOWER |
+  | R | Power off, then power on |
+
+  Hold U and L together to load the two halves.
+  On the hardware, you push the two LOAD keys together to do this.
+- **POWER:** This function is an addition.
+  Click the power switch to stop the Mirage and start it again.
+  The Mirage then boots from the disk in the drive.
+  On the hardware, this is the procedure to load a different operating system.
+  When you put a disk in the drive, the OS that runs does not change.
+  Use POWER after you put MASOS, the formatter disk or a different OS disk in the drive.
+  The app and the plug-ins keep the name of this disk.
+  They boot from it the next time that they start.
+  A hardware Mirage does the same when you start it with the disk in the drive.
+  To go back to the built-in OS 3.2, select `os32` with ◀ ▶ and click POWER again.
+  If the disk is not at its location, the built-in OS 3.2 starts.
+- **New disks:** Click **New** (adjacent to **Open…**).
+  The app makes a blank formatted disk with OS 3.2 and puts it in the drive.
+  The names are `My Disk 1.img`, `My Disk 2.img` and so on, in `~/Library/Application Support/Mirage/Disks`.
+  To save a sound on the disk, use the commands of the Mirage:
+  1. Push **PARAM 1 1** (lower sound) or **PARAM 1 2** (upper sound).
+  2. Push a slot number from **1** to **3**.
+  3. Push **ENTER**.
+
+  Each disk holds three lower sounds and three upper sounds.
+  Each disk also contains the OS, thus the Mirage can boot from it.
+  The Ensoniq formatter disk (`fmt2`) made the blank template (`resources/disks/Template/Blank.img`) in the emulator.
+- **Saving:** When the Mirage writes to a disk in your folder, the app changes that disk file.
+  The app does not change the bundled disks or `.hfe` files.
+  For these disks, the app saves a copy in your folder.
+  The copy then shows in the list of the drive.
+- **Fast disk:** This function is on by default.
+  When the drive operates, the machine runs 8 times faster.
+  Thus, a disk loads in approximately 1 second, not 10 seconds.
+  Set this function to off to get the loading times of the hardware.
 
 ### Install (macOS)
 
-Download `Mirage-macOS-universal.zip` from the
-[mac-latest release](https://github.com/leonardolopezchavira/mirage-remake/releases/tag/mac-latest),
-copy `Mirage.app` to `/Applications` and the plug-ins to `~/Library/Audio/Plug-Ins/`
-(`Components`, `VST3`, `CLAP`), then remove the quarantine flag once:
+1. Download `Mirage-macOS-universal.zip` from the
+   [latest release](https://github.com/leonardolopezchavira/mirage-remake/releases/latest).
+   The [mac-latest release](https://github.com/leonardolopezchavira/mirage-remake/releases/tag/mac-latest)
+   contains the build of the most recent change.
+2. Copy `Mirage.app` to `/Applications`.
+3. Copy the plug-ins to the `Components`, `VST3` and `CLAP` folders in `~/Library/Audio/Plug-Ins/`.
+4. Remove the quarantine flag one time with this command:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Mirage.app ~/Library/Audio/Plug-Ins/Components/Mirage.component \
@@ -97,106 +146,168 @@ xattr -dr com.apple.quarantine /Applications/Mirage.app ~/Library/Audio/Plug-Ins
 
 ### Sampling
 
-1. **Choose the input** (standalone app): **Mirage → Settings… (⌘,)**, then *Sampling input*
-   (any audio device, including interfaces) and *Input channel* (a single input, or a pair mixed
-   to mono). macOS asks once for microphone permission. In a DAW, the plug-in samples
-   whatever the host sends to its audio input. The **INPUT** meter on the panel shows the
-   signal arriving.
-2. **Line or mic:** parameter 75 (on = line level, off = mic with the Mirage's compressor).
-   The input filter is parameter 74, the threshold 76, the sampling rate 73.
-3. **SAMPLE LOWER** (or UPPER). "SL" flashes, then the display becomes the Mirage's level
-   meter. Adjust the source level until the top bar barely flickers.
-4. **ENTER**, then play the sound. Recording starts when the signal crosses the threshold,
-   lasts about 2 seconds, and ends with "SF". Play it back on that half of the keyboard
-   (the original pitch is on the E below middle C).
+1. **Select the input** (standalone app):
+   1. Select **Mirage → Settings… (⌘,)**.
+   2. Select the audio device in *Sampling input*.
+      You can select any audio device, for example an audio interface.
+   3. Select one input or a pair of inputs in *Input channel*.
+      The app mixes a pair of inputs to mono.
 
-As on the hardware, the input passes through voice 7's filter (the input filter) into the
-8-bit converter, paced by the VIA timer at the sampling rate.
+   macOS asks for permission to use the microphone one time.
+   In a DAW, the plug-in samples the signal that the host sends to its audio input.
+   The **INPUT** meter on the panel shows the input signal.
+2. **Set the input level:** Set parameter 75 to on for line level.
+   Set parameter 75 to off for a microphone with the Mirage compressor.
+   Parameter 74 is the input filter.
+   Parameter 76 is the threshold.
+   Parameter 73 is the sampling rate.
+3. Push **SAMPLE LOWER** (or **SAMPLE UPPER**).
+   "SL" flashes, then the display shows the level meter of the Mirage.
+4. Adjust the level of the source until the top bar flickers a small quantity only.
+5. Push **ENTER**, then play the sound.
+   Recording starts when the signal goes above the threshold.
+   Recording continues for approximately 2 seconds.
+   At the end, the display shows "SF".
+6. Play the sample on that half of the keyboard.
+   The original pitch is on the E below middle C.
+
+As on the hardware, the input signal goes through the filter of voice 7 (the input filter) to the 8-bit converter.
+The VIA timer controls the rate of the converter.
 
 ### The built-in editor
 
-Click **Editor** (by the disk drive) to show every parameter of the selected half on one
-page in place of the on-screen keyboard: the program (27–38), both envelopes with graphs
-(40–59), and the selected wavesample (60–72) with its waveform. Drag a bar to change a
-value, or use the scroll wheel for single steps; click a switch to flip it. On the
-waveform, drag the red **S** and **E** markers (upper half) to set the sample start and end,
-and the white **L** markers (lower half) to move the loop. The view shows a margin around
-the sample, dimmed, so the markers have room to move; the Mirage moves the loop to the new
-end when the sample's end changes, as it does on the front panel. **Lower/Upper**, **Program 1–4** and
-**Wavesample 1–8** select what you edit (and play), as the Mirage's own keys do. The
-**keymap** under the program shows which wavesample plays which keys in the selected
-program (starting from its initial wavesample, ▸): click a band to select that
-wavesample, drag a white line to move its top key. **Key map** (in the editor's header)
-switches to a full key map of all 16 wavesamples, laid out like BoxedEar Visage's: one row
-per wavesample (U8–U1, L8–L1), filled from the bottom C up to its top key. Click a row to
-select it, then click or drag in it (or use ‹ ›) to set its top key. Values
-appear as the Mirage's display shows them, and edits on the front panel show up in the
-editor straight away. Click **Editor** again to bring the keyboard back.
+Click **Editor** (adjacent to the disk drive).
+The editor replaces the on-screen keyboard.
+It shows all the parameters of the selected half on one page:
 
-The editor works with **OS 3.2** (the built-in disk `os32`, and factory disks A1–C9; C10
-carries a different OS the editor doesn't recognise yet) and
-with **MASOS_BE**; it connects by itself to whichever is running.
+- The program (parameters 27–38)
+- The two envelopes, with graphs (parameters 40–59)
+- The selected wavesample, with its waveform (parameters 60–72)
 
-- **OS 3.2:** OS 3.2 keeps each half's sound in memory in the same layout as MASOS's SysEx
-  dump, so the editor reads every value directly. Edits are written into memory; the few
-  that OS 3.2 has to recalculate (27 initial wavesample, 60–65 sample and loop, 72 top
-  key), and the selection of half, program and wavesample, are made with front-panel key
-  presses, so the OS applies its own checks, as when you press the keys yourself. Those
-  take about a second each and the display shows the parameter while they happen.
-- **MASOS_BE:** through BoxedEar's MIDI protocol: **Open…** `MASOS_BE-v1.0.0.hfe`, click
-  **POWER**. (MASOS v2 shows the values but ignores edits.)
+To change a value, drag a bar.
+To change a value by one step, use the scroll wheel.
+To change a switch, click it.
 
-Load your sounds as usual; the editor follows. Edits change the sound in memory, as on the
-hardware: save with **PARAM 1 1** / **1 2**, a slot and **ENTER** to keep them. It works in
-the plug-ins too.
+To set the start and the end of the sample, drag the red **S** and **E** markers (upper half of the waveform).
+Drag the white **L** markers (lower half) to move the loop.
+The view shows a dim area around the sample.
+This area gives the markers space to move.
+When the end of the sample changes, the Mirage moves the loop to the new end, as on the front panel.
 
-### Importing an audio file
+Use **Lower/Upper**, **Program 1–4** and **Wavesample 1–8** to select the item to edit and play.
+These controls operate as the keys of the Mirage.
 
-**Import…** in the editor's header samples a WAV or AIFF file (any rate, mono or stereo,
-8–32-bit or float) into the half chosen with **Lower / Upper**. Nothing is copied in
-digitally: the file is played into the Mirage's sampling input while **SAMPLE** and
-**ENTER** are pressed for you, so it goes through the input filter (VCF 7, parameter 74), the
-8-bit converter and the OS's own sampling routine, with the current settings (73 sampling
-time, 75 line/mic, 76 threshold, 77 multisample), exactly as a sound arriving at the input
-jack would. Recording starts where the file crosses the threshold and lasts as long as a
-normal sample (about 2 seconds at the default rate); the file is played at a fixed level
-(peak −7 dB). Then play, loop and save it as usual (**PARAM 1 1** or **1 2**, a slot,
-**ENTER**).
+The **keymap** below the program shows which wavesample plays which keys in the selected program.
+The keymap starts from the initial wavesample of the program (▸).
+Click a band to select that wavesample.
+Drag a white line to move the top key of the wavesample.
 
-This needs **OS 3.2** to be running (the editor works there too): under MASOS the emulated
-Mirage doesn't sample yet (MASOS shows a message and records nothing), so the import is
-refused.
+Click **Key map** (in the header of the editor) to show a full key map of all 16 wavesamples.
+This view has the same layout as BoxedEar Visage.
+There is one row for each wavesample (U8–U1, L8–L1).
+Each row is full from the bottom C to the top key of the wavesample.
+Click a row to select it.
+Then click or drag in the row, or use ‹ ›, to set its top key.
+
+The editor shows the values as the display of the Mirage shows them.
+When you edit on the front panel, the editor shows the change immediately.
+Click **Editor** again to show the keyboard again.
+
+The editor operates with **OS 3.2** and with **MASOS_BE**.
+It connects automatically to the OS that runs.
+For OS 3.2, use the built-in disk `os32` or the factory disks A1–C9.
+Disk C10 contains a different OS.
+The editor cannot identify this OS at this time.
+
+- **OS 3.2:** OS 3.2 keeps the sound of each half in memory in the same layout as the MASOS SysEx dump.
+  Thus, the editor reads each value directly.
+  The editor writes most changes directly into memory.
+  OS 3.2 must calculate some values again: 27 (initial wavesample), 60–65 (sample and loop) and 72 (top key).
+  For these values, and to select the half, program and wavesample, the editor pushes front-panel keys.
+  Thus, the OS does its usual checks, as when you push the keys.
+  Each of these changes takes approximately 1 second.
+  During the change, the display shows the parameter.
+- **MASOS_BE:** The editor uses the MIDI protocol from BoxedEar.
+  Click **Open…**, select `MASOS_BE-v1.0.0.hfe`, then click **POWER**.
+  MASOS v2 shows the values, but it ignores changes.
+
+Load your sounds as usual.
+The editor follows the loaded sounds.
+As on the hardware, the edits change the sound in memory only.
+To keep the edits, push **PARAM 1 1** or **PARAM 1 2**, push a slot number, then push **ENTER**.
+The editor also operates in the plug-ins.
+
+### Import an audio file
+
+Click **Import…** in the header of the editor to sample a WAV or AIFF file.
+The file goes into the half that you select with **Lower / Upper**.
+The file can have any sample rate, mono or stereo, and 8–32-bit or float data.
+
+The app does not copy the data digitally.
+The app plays the file into the sampling input of the Mirage and pushes **SAMPLE** and **ENTER** for you.
+Thus, the signal goes through these items:
+
+- The input filter (VCF 7, parameter 74)
+- The 8-bit converter
+- The sampling routine of the OS
+
+The current settings apply: 73 (sampling time), 75 (line/mic), 76 (threshold) and 77 (multisample).
+The result is the same as for a sound at the input jack.
+Recording starts where the signal of the file goes above the threshold.
+The recording has the length of a usual sample (approximately 2 seconds at the default rate).
+The app plays the file at a fixed level (peak −7 dB).
+Then play, loop and save the sample as usual: push **PARAM 1 1** or **PARAM 1 2**, a slot number, then **ENTER**.
+
+The import operates only when **OS 3.2** runs.
+The emulated Mirage cannot sample under MASOS at this time.
+MASOS shows a message and records nothing.
+Thus, the app does not start the import under MASOS.
 
 ### Editors (BoxedEar Visage) and MIDI out
 
-The standalone app creates a virtual MIDI port named **Mirage Remake**, as both a source
-and a destination. It is the emulated Mirage's two MIDI sockets: whatever the OS sends
-through its MIDI OUT (SysEx dumps, parameter changes, program and wavesample status, MIDI
-echo) comes out of the source, and the destination plays into its MIDI IN alongside the
-keyboards chosen in Settings. Any editor, librarian or DAW on the Mac can use it.
+The standalone app makes a virtual MIDI port with the name **Mirage Remake**.
+The port is a source and a destination.
+It operates as the two MIDI sockets of the emulated Mirage:
 
-To use [BoxedEar Visage](https://boxedear.com/software/visage.html):
-1. Download Visage and the MASOS_BE disk from BoxedEar (they are BoxedEar's and are not
-   included here).
-2. In Mirage, **Open…** `MASOS_BE-v1.0.0.hfe`, then click **POWER** (or press R) so the
-   Mirage boots from it, as a hardware Mirage does when switched on with the disk in. Load
-   your sounds from your sound disks as usual afterwards.
-3. In Visage, choose **Mirage Remake** for both MIDI input and MIDI output.
+- The source sends all the data that the OS sends through its MIDI OUT.
+  This data includes SysEx dumps, parameter changes, program and wavesample status, and MIDI echo.
+- The destination sends data to the MIDI IN of the Mirage.
+  The keyboards that you select in Settings also send data to the MIDI IN.
 
-MASOS_BE sends its configuration and both program dumps at boot and answers the requests
-in BoxedEar's published MIDI spec. Stock OS 3.2 sends only notes and program changes.
-The port exists in the standalone app only. In a DAW, use the DAW's own MIDI routing (the
-plug-ins have no MIDI output yet).
+All editors, librarians and DAWs on the Mac can use this port.
 
-## Not done yet
-- **Sampling under MASOS** (v2 or MASOS_BE) doesn't work in the emulator yet: after SAMPLE,
-  MASOS waits for keys instead of reading the input and ends with a message. OS 3.2 samples.
-- **The DSK-8 keyboard controller** (R6500/11) is not emulated. Play from MIDI, as with the
-  DMS-8 rack.
-- **Plug-in state** stores the inserted disk's path only, not the full machine state. A sound
-  edited in a project but not saved to disk comes back as it was on the disk.
+To use [BoxedEar Visage](https://boxedear.com/software/visage.html), do these steps:
 
-## Building
+1. Download Visage and the MASOS_BE disk from BoxedEar.
+   BoxedEar owns these items, and this project does not contain them.
+2. In Mirage, click **Open…** and select `MASOS_BE-v1.0.0.hfe`.
+3. Click **POWER** (or push R).
+   The Mirage boots from the disk, as a hardware Mirage does when you start it with the disk in the drive.
+4. Load your sounds from your sound disks as usual.
+5. In Visage, select **Mirage Remake** for the MIDI input and for the MIDI output.
+
+MASOS_BE sends its configuration and the two program dumps when it boots.
+It also answers the requests in the MIDI specification from BoxedEar.
+Stock OS 3.2 sends only notes and program changes.
+The port is available only in the standalone app.
+In a DAW, use the MIDI routing of the DAW.
+The plug-ins have no MIDI output at this time.
+
+## Known limits
+
+- **Sampling under MASOS** (v2 or MASOS_BE) does not operate in the emulator at this time.
+  After SAMPLE, MASOS waits for keys and does not read the input.
+  Then it shows a message.
+  OS 3.2 can sample.
+- **The DSK-8 keyboard controller** (R6500/11) has no emulation.
+  Play from MIDI, as with the DMS-8 rack.
+- **Plug-in state** keeps only the path of the disk in the drive.
+  It does not keep the full state of the machine.
+  If you edit a sound in a project and do not save it to disk, the sound goes back to the version on the disk.
+
+## Build
+
+Use these commands to build the project and do a check of the engine:
 
 ```sh
 git clone --recursive https://github.com/leonardolopezchavira/mirage-remake
@@ -205,7 +316,8 @@ cmake --build build
 ./build/mirage_engine_check     # boots, plays a chord, checks speed
 ```
 
-`build/mirage_cli` runs the machine headless, which is handy for testing, for example:
+`build/mirage_cli` runs the machine without a user interface.
+Use it for tests, for example:
 
 ```sh
 ./build/mirage_cli resources/rom/mirage.bin disk resources/disks/OS/os32.img run 8 show \
@@ -214,10 +326,10 @@ cmake --build build
 
 ## Credits
 
-- Memory map, I/O layout and ES5503 details: MAME's `enmirage.cpp` and `es5503.cpp`
+- Memory map, I/O layout and ES5503 data: MAME `enmirage.cpp` and `es5503.cpp`
   (R. Belmont, tim lindner; BSD-3-Clause).
-- ROM disassembly: Tim Victor, Gordon JC Pearce, and Alessandro Fasan's
-  [AlfaSoniQMirage](https://github.com/alfa95139/AlfaSoniQMirage).
+- ROM disassembly: Tim Victor, Gordon JC Pearce, and
+  [AlfaSoniQMirage](https://github.com/alfa95139/AlfaSoniQMirage) by Alessandro Fasan.
 - Disk images and manuals: the [ZAPPPP/Mirage](https://github.com/ZAPPPP/Mirage) collection.
-- Plug-in framework: [DPF](https://github.com/DISTRHO/DPF). The standalone settings window
-  comes from [sq80-remake](https://github.com/leonardolopezchavira/sq80-remake).
+- Plug-in framework: [DPF](https://github.com/DISTRHO/DPF).
+  The standalone settings window comes from [sq80-remake](https://github.com/leonardolopezchavira/sq80-remake).

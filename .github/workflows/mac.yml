@@ -70,5 +70,5 @@ jobs:
           else
             gh release create mac-latest Mirage-macOS-universal.zip --prerelease \
               --title "Mirage for Mac (latest build)" \
-              --notes "Standalone Mirage.app plus AU, VST3 and CLAP plug-ins, universal (Apple Silicon and Intel). Rebuilt on every push to main."
+              --notes "This package contains the standalone Mirage.app and the AU, VST3 and CLAP plug-ins. It operates on Apple Silicon and Intel Macs. The workflow builds it again for each push to main."
           fi
