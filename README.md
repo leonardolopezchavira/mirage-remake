@@ -131,13 +131,14 @@ The emulator runs it faster than real time.
 
 ### Install (macOS)
 
-1. Download `Mirage-macOS-universal.zip` from the
+1. Download the DMG file from the
    [latest release](https://github.com/leonardolopezchavira/mirage-remake/releases/latest).
    The [mac-latest release](https://github.com/leonardolopezchavira/mirage-remake/releases/tag/mac-latest)
-   contains the build of the most recent change.
-2. Copy `Mirage.app` to `/Applications`.
-3. Copy the plug-ins to the `Components`, `VST3` and `CLAP` folders in `~/Library/Audio/Plug-Ins/`.
-4. Remove the quarantine flag one time with this command:
+   contains a ZIP file with the build of the most recent change.
+2. Open the DMG file.
+3. Drag `Mirage.app` onto the `Applications` link.
+4. Copy the plug-ins from the `Plug-Ins` folder to the `Components`, `VST3` and `CLAP` folders in `~/Library/Audio/Plug-Ins/`.
+5. Remove the quarantine flag one time with this command:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Mirage.app ~/Library/Audio/Plug-Ins/Components/Mirage.component \
@@ -316,6 +317,8 @@ cmake --build build
 ./build/mirage_engine_check     # boots, plays a chord, checks speed
 ```
 
+To make a DMG disk image of a build, use `tools/make_dmg.sh build Mirage.dmg`.
+
 `build/mirage_cli` runs the machine without a user interface.
 Use it for tests, for example:
 
@@ -323,6 +326,19 @@ Use it for tests, for example:
 ./build/mirage_cli resources/rom/mirage.bin disk resources/disks/OS/os32.img run 8 show \
     key PARAM key 3 key 8 key VALUE show midi 90,3c,64 wav note.wav 2 filters
 ```
+
+## Release
+
+The `release` workflow builds the DMG disk image and publishes the release on GitHub.
+To make a release, do these steps:
+
+1. Set the new version in `project(mirage VERSION x.y.z)` in `CMakeLists.txt`.
+2. Write the release notes in `release-notes/vx.y.z.md`.
+3. Push the two changes to `main`.
+
+The workflow starts when a change to `release-notes/` goes on `main`.
+You can also start it from the Actions tab.
+If the release for the version is already on GitHub, the workflow does not change it.
 
 ## Credits
 

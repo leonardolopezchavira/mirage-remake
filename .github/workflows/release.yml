@@ -1,0 +1,87 @@
+name: release
+
+# Builds a versioned release of Mirage for Apple Silicon and Intel Macs and publishes it on GitHub
+# with a DMG disk image.
+#
+# The version comes from project(mirage VERSION x.y.z) in CMakeLists.txt.
+# The release notes come from release-notes/vx.y.z.md.
+#
+# The workflow starts when a change to release-notes/ goes on main, or when you start it from the
+# Actions tab. If the release for the version is already on GitHub, the workflow stops and changes
+# nothing. To make a new release, set the new version in CMakeLists.txt and add its notes file.
+
+on:
+  push:
+    branches: [main]
+    paths: ['release-notes/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Version and notes
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^project(mirage VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          test -n "$VERSION"
+          NOTES="release-notes/v$VERSION.md"
+          test -f "$NOTES" || { echo "::error::$NOTES is missing"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "notes=$NOTES" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::notice::Release v$VERSION is already on GitHub. Nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.skip != 'true'
+        run: brew install ninja
+      - name: Configure (universal)
+        if: steps.version.outputs.skip != 'true'
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+      - name: Build
+        if: steps.version.outputs.skip != 'true'
+        run: cmake --build build
+      - name: Checks (engine, import, OS 3.2 editor, MASOS protocol)
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          ./build/mirage_engine_check
+          ./build/mirage_import_check
+          ./build/mirage_os32_check
+          ./build/mirage_masos_check resources/disks/OS/masos.img
+          lipo build/bin/Mirage.app/Contents/MacOS/Mirage -verify_arch arm64 x86_64
+      - name: Make the disk image
+        if: steps.version.outputs.skip != 'true'
+        run: tools/make_dmg.sh build "Mirage-${{ steps.version.outputs.version }}-macOS-universal.dmg" "Mirage ${{ steps.version.outputs.version }}"
+      - name: Validate the Audio Unit in the disk image
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/mirage-dmg "Mirage-${{ steps.version.outputs.version }}-macOS-universal.dmg"
+          test -x /tmp/mirage-dmg/Mirage.app/Contents/MacOS/Mirage
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R /tmp/mirage-dmg/Plug-Ins/Mirage.component ~/Library/Audio/Plug-Ins/Components/
+          hdiutil detach /tmp/mirage-dmg
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu Mrge MRmk
+      - name: Publish the release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.version.outputs.version }}
+          gh release create "v$V" "Mirage-$V-macOS-universal.dmg" \
+            --target "$GITHUB_SHA" \
+            --title "Mirage Remake $V" \
+            --notes-file "${{ steps.version.outputs.notes }}" \
+            --latest
